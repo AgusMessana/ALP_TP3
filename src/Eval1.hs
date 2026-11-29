@@ -54,12 +54,58 @@ stepCommStar :: MonadState m => Comm -> m ()
 stepCommStar Skip = return ()
 stepCommStar c    = stepComm c >>= \c' -> stepCommStar c'
 
--- Evalua un paso de un comando
+-- Evalua un paso de un comando (semántica small-step del TP1)
 stepComm :: MonadState m => Comm -> m Comm
-stepComm = undefined
+-- Skip es una configuración final: stepCommStar nunca lo pasa a stepComm,
+-- pero lo dejamos definido para que la función sea total.
+stepComm Skip                 = return Skip
+stepComm (Let x e           ) = do
+  n <- evalExp e
+  update x n
+  return Skip
+stepComm (Seq Skip c1       ) = return c1
+stepComm (Seq c0   c1       ) = do
+  c0' <- stepComm c0
+  return (Seq c0' c1)
+stepComm (IfThenElse b c0 c1) = do
+  bv <- evalExp b
+  return (if bv then c0 else c1)
+-- repeat c until b  ~>  c ; if b then skip else repeat c until b
+stepComm r@(Repeat b c      ) = return (Seq c (IfThenElse b Skip r))
 
--- Evalua una expresion
+-- Evalua una expresion (semántica big-step del TP1)
+-- Los operadores binarios evalúan primero el operando izquierdo y después el
+-- derecho, propagando el estado de uno al otro a través de la mónada.
+-- Por indicación de la cátedra, los evaluadores se hacen sobre el lenguaje sin
+-- las extensiones ++ y -- (VarInc / VarDec), que el parser no reconoce.
 evalExp :: MonadState m => Exp a -> m a
-evalExp = undefined
+-- Int
+evalExp (Const n    ) = return n
+evalExp (Var   x    ) = lookfor x
+evalExp (UMinus e   ) = do
+  n <- evalExp e
+  return (negate n)
+evalExp (Plus  e0 e1) = evalBin (+) e0 e1
+evalExp (Minus e0 e1) = evalBin (-) e0 e1
+evalExp (Times e0 e1) = evalBin (*) e0 e1
+evalExp (Div   e0 e1) = evalBin div e0 e1
+-- Bool
+evalExp BTrue         = return True
+evalExp BFalse        = return False
+evalExp (Lt  e0 e1  ) = evalBin (<) e0 e1
+evalExp (Gt  e0 e1  ) = evalBin (>) e0 e1
+evalExp (Eq  e0 e1  ) = evalBin (==) e0 e1
+evalExp (NEq e0 e1  ) = evalBin (/=) e0 e1
+evalExp (And p0 p1  ) = evalBin (&&) p0 p1
+evalExp (Or  p0 p1  ) = evalBin (||) p0 p1
+evalExp (Not p      ) = do
+  b <- evalExp p
+  return (not b)
 
+-- Evalua los dos operandos de izquierda a derecha y combina los resultados
+evalBin :: MonadState m => (a -> a -> b) -> Exp a -> Exp a -> m b
+evalBin op e0 e1 = do
+  v0 <- evalExp e0
+  v1 <- evalExp e1
+  return (op v0 v1)
 
