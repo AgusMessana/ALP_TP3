@@ -19,4 +19,7 @@ class Monad m => MonadError m where
 
 -- Ejercicio 3.b: Dar una clase que provea las operaciones necesarias para
 -- llevar la traza de ejecución. Llamela MonadTrace.
--- COMPLETAR
+-- Clase para representar mónadas que llevan una traza de ejecución
+class Monad m => MonadTrace m where
+    -- Agrega un mensaje al final de la traza
+    addTrace :: Trace -> m ()
